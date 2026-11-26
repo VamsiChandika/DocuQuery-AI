@@ -1,0 +1,22 @@
+# Imports
+
+# Page Configuration
+
+# Application Title
+
+# Welcome Message
+
+# PDF Upload
+
+# Process Uploaded PDF
+if uploaded_file is not None:
+    # PDF extraction
+    # Chunking
+    # FAISS processing
+
+
+# Question and Answer Section
+if "vector_store" in st.session_state:
+    # Question input
+    # Get Answer button
+    # Display answer
