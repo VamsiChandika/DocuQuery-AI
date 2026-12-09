@@ -1,0 +1,194 @@
+This is the combined implementation from PDF upload to Gemini response. I've used "your api key" as the API key placeholder.
+1. gemini_config.py
+Purpose: Configure Gemini LLM and Gemini Embedding Model.
+
+2. pdf_processor.py
+Purpose: Extract text from uploaded PDF documents.
+
+3. text_splitter.py
+Purpose: Divide large PDF documents into smaller chunks.
+
+4. vector_store.py
+Purpose: Generate embeddings, store them in FAISS and retrieve relevant chunks.
+
+5. rag_chain.py
+Purpose: Retrieve relevant information and generate an answer using Gemini.
+
+*****Code:
+==========
+1.
+import os
+from dotenv import load_dotenv
+from langchain_google_genai import (
+    GoogleGenerativeAIEmbeddings,ChatGoogleGenerativeAI)
+
+# Load environment variables
+load_dotenv()
+
+# Get Gemini API key
+api_key = "your api key"
+
+# Configure Gemini LLM
+llm = ChatGoogleGenerativeAI(
+    model="gemini-3.5-flash-lite",google_api_key=api_key,
+    temperature=0.3,timeout=120,max_retries=0)
+
+# Configure Gemini Embeddings
+embeddings = GoogleGenerativeAIEmbeddings(
+    model="models/gemini-embedding-001",google_api_key=api_key)
+
+2.
+import os
+import tempfile
+from langchain_community.document_loaders import PyPDFLoader
+
+def extract_text_from_pdf(pdf_file):
+    # Handle Streamlit uploaded PDF
+    if hasattr(pdf_file, "getvalue"):
+        with tempfile.NamedTemporaryFile(suffix=".pdf",delete=False) as temp_file:
+            temp_file.write(pdf_file.getvalue())
+            temp_path = temp_file.name
+        try:
+            loader = PyPDFLoader(temp_path)
+            documents = loader.load()
+            return documents
+        finally:
+            os.remove(temp_path)
+    # Handle normal PDF file paths
+    loader = PyPDFLoader(pdf_file)
+    documents = loader.load()
+    return documents
+
+3.
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+def split_text_into_chunks(documents):
+    # Create text splitter
+    text_splitter = RecursiveCharacterTextSplitter(
+        chunk_size=1000,chunk_overlap=200)
+    # Split documents into chunks
+    chunks = text_splitter.split_documents(documents)
+    return chunks
+
+4. 
+from langchain_community.vectorstores import FAISS
+from gemini_config import embeddings
+
+def create_vector_store(chunks):
+    # Generate embeddings and create FAISS vector store
+    vector_store = FAISS.from_documents(
+        documents=chunks,embedding=embeddings)
+    return vector_store
+
+def search_similar_chunks(vector_store, question):
+    # Retrieve top 3 relevant chunks
+    results = vector_store.similarity_search(query=question,k=3)
+    return results
+
+5.
+from gemini_config import llm
+from vector_store import search_similar_chunks
+
+def generate_answer(vector_store, question):
+
+    # Step 1: Retrieve relevant chunks from FAISS
+    relevant_chunks = search_similar_chunks(vector_store,question)
+
+    # Step 2: Combine retrieved chunks into context
+    context = "\n\n".join(
+        [chunk.page_content for chunk in relevant_chunks])
+
+    # Step 3: Create prompt for Gemini
+    prompt = f"""
+    Answer the question using only the following context.
+
+    Context:
+    {context}
+
+    Question:
+    {question}
+
+    Instructions:
+    - Answer using only the provided context.
+    - Do not use external knowledge.
+    - Do not guess or invent information.
+    - If the answer is not available in the context,
+      say "The answer is not available in the document."
+    """
+
+    # Step 4: Generate answer using Gemini
+    response = llm.invoke(prompt)
+
+    # Step 5: Extract actual text from Gemini response
+    if isinstance(response.content, list):
+        answer = "\n".join(
+            block["text"]
+            for block in response.content
+            if block.get("type") == "text")
+    else:
+        answer = response.content
+    return answer
+
+
+Complete RAG architecture :
+This is how all five files work together:
+User uploads PDF
+
+pdf_processor.py
+
+PDF text extraction
+
+text_splitter.py
+
+Text chunking
+
+gemini_config.py + vector_store.py
+
+Generate embeddings and create FAISS index
+
+User asks a question
+
+vector_store.py
+
+Retrieve top 3 matching chunks
+
+rag_chain.py
+
+Context injection and prompt creation
+
+Gemini LLM
+
+Generate final response
+
+File responsibilities at a glance:
+
+    File	               Main responsibility
+gemini_config.py	Configure Gemini LLM and embeddings
+pdf_processor.py	Extract PDF content
+text_splitter.py	Divide text into chunks
+vector_store.py	        Embeddings, FAISS storage and retrieval
+rag_chain.py       	Context injection and answer generation
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -26,8 +26,6 @@ uploaded_file = st.file_uploader("Upload your PDF document",type=["pdf"])
 
 
 # Process Uploaded PDF
-
-# Process Uploaded PDF
 if uploaded_file is not None:
     st.success("PDF uploaded successfully!")
     # Extract PDF text
